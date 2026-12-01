@@ -66,7 +66,7 @@ summary: Control Plane뿐 아니라 노드·Karpenter·LB Controller·EBS CSI·V
 - 운영 이슈: 서브넷 IP 고갈, 인스턴스별 Max Pods 제한(→ Prefix Delegation)
 
 **kube-proxy: Service의 ClusterIP를 실제로 동작하게 한다**
-- 어디에도 붙어 있지 않은 가상 IP(ClusterIP)를 노드 커널 규칙(DNAT)으로 실제 Pod IP로 바꾼다. 자세한 내용은 [kube-proxy·EndpointSlice·eBPF 노트](#/note/Kubernetes-kube-proxy-endpointslice-ebpf) 노트를 참고한다.
+- 어디에도 붙어 있지 않은 가상 IP(ClusterIP)를 노드 커널 규칙(DNAT)으로 실제 Pod IP로 바꾼다. 자세한 내용은 [kube-proxy·EndpointSlice·eBPF 노트](#/note/Kubernetes-kube-proxy-endpointslice-ebpf)를 참고한다.
 
 **CoreDNS: Service 이름을 ClusterIP로 바꾼다**
 - `orders.default.svc.cluster.local` → `172.20.15.3`
