@@ -5,29 +5,69 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Study Museum</title>
   <meta name="description" content="DevOps 엔지니어의 AWS · Kubernetes · ArgoCD · Jenkins · AI 학습 전시실" />
+  <meta name="theme-color" content="#03070d" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Noto+Serif+KR:wght@400;600;700&family=Noto+Sans+KR:wght@300;400;500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=JetBrains+Mono:wght@400;500;700&family=Noto+Sans+KR:wght@300;400;500;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+  <canvas id="bg" aria-hidden="true"></canvas>
+  <div class="scanlines" aria-hidden="true"></div>
+  <div class="progress" aria-hidden="true"><span id="progress"></span></div>
+
+  <!-- 부팅 시퀀스 -->
+  <div id="boot" class="boot" aria-hidden="true">
+    <div class="boot-core">
+      <svg viewBox="0 0 200 200" class="boot-rings">
+        <circle cx="100" cy="100" r="92" class="r1" />
+        <circle cx="100" cy="100" r="76" class="r2" />
+        <circle cx="100" cy="100" r="60" class="r3" />
+        <circle cx="100" cy="100" r="30" class="r4" />
+      </svg>
+      <div class="boot-pct" id="boot-pct">0%</div>
+    </div>
+    <pre class="boot-log" id="boot-log"></pre>
+    <div class="boot-skip">CLICK OR PRESS ANY KEY TO SKIP</div>
+  </div>
+
   <header class="topbar">
     <a href="#/" class="logo">
-      <span class="logo-mark">M</span>
-      <span class="logo-text">Study <em>Museum</em></span>
+      <span class="logo-mark"><i></i></span>
+      <span class="logo-text">STUDY<b>//</b>MUSEUM</span>
     </a>
     <nav class="topnav">
-      <a href="#/">전시실</a>
-      <a href="#/archive">소장품 목록</a>
+      <a href="#/" data-nav="/">EXHIBITS</a>
+      <a href="#/archive" data-nav="/archive">ARCHIVE</a>
+      <button class="cmdk-btn" id="cmdk-open" type="button" aria-label="검색 열기">
+        <span>검색</span><kbd>⌘K</kbd>
+      </button>
     </nav>
   </header>
 
   <main id="app" aria-live="polite"></main>
 
-  <footer class="footer">
-    <p>© <span id="year"></span> Study Museum — 운영하며 배운 것들을 소장합니다.</p>
+  <footer class="statusbar">
+    <span class="dot"></span><span>ALL SYSTEMS NOMINAL</span>
+    <span class="sep">|</span><span id="sb-count">— MODULES</span>
+    <span class="grow"></span>
+    <span id="sb-clock">--:--:--</span>
+    <span class="sep">|</span><span class="hide-sm">© <span id="year"></span> STUDY MUSEUM</span>
   </footer>
+
+  <!-- 커맨드 팔레트 -->
+  <div id="cmdk" class="cmdk" hidden>
+    <div class="cmdk-panel" role="dialog" aria-label="작품 검색">
+      <div class="cmdk-input">
+        <span class="prompt">&gt;</span>
+        <input id="cmdk-q" type="text" placeholder="모듈 검색… 제목, 태그, 전시관" autocomplete="off" spellcheck="false" />
+        <kbd>ESC</kbd>
+      </div>
+      <ul id="cmdk-list" class="cmdk-list"></ul>
+      <div class="cmdk-foot"><span><kbd>↑</kbd><kbd>↓</kbd> 이동</span><span><kbd>↵</kbd> 열기</span></div>
+    </div>
+  </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
