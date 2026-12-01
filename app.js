@@ -36,9 +36,43 @@ const PALETTES = [
   ["#0b3954", "#087e8b", "#bfd7ea", "#ff5a5f", "#c81d25"],
 ];
 
-function artwork(seedStr) {
+/* 전시관 소개 + 전시관마다 고유 색감 (순서 = 전시 순서) */
+const HALLS = {
+  AWS: {
+    en: "Cloud Infrastructure",
+    desc: "VPC, IAM, EKS… 클라우드 위에 쌓아 올린 인프라의 설계도",
+    palettes: [["#232f3e", "#ff9900", "#f2e6d0", "#146eb4", "#0f1a26"], ["#161e2d", "#ff9900", "#d5dbdb", "#527fff", "#ec7211"]],
+  },
+  Kubernetes: {
+    en: "Container Orchestration",
+    desc: "파드가 태어나고 스케일되고 사라지는, 클러스터의 생태계",
+    palettes: [["#326ce5", "#0b1f4d", "#e8eefc", "#7fa3f0", "#f4b942"], ["#1a3d8f", "#326ce5", "#dfe7f7", "#ffffff", "#0d1b3a"]],
+  },
+  ArgoCD: {
+    en: "GitOps Delivery",
+    desc: "Git이 곧 진실이 되는 선언적 배포의 세계",
+    palettes: [["#ef7b4d", "#1e3a4c", "#f6e8dc", "#e9573f", "#5bb5a2"], ["#2b4a5e", "#ef7b4d", "#f3d9c4", "#18aab1", "#1a2a35"]],
+  },
+  Jenkins: {
+    en: "CI Pipelines",
+    desc: "코드가 빌드되고 테스트되어 이미지가 되기까지의 파이프라인",
+    palettes: [["#335061", "#d33833", "#f0d6b7", "#81b0c4", "#1b2a33"], ["#d33833", "#4b6b7a", "#efe2cf", "#e7a33e", "#22313a"]],
+  },
+  "AI & Claude": {
+    en: "AI Engineering",
+    desc: "LLM과 Claude로 운영을 자동화하는 새로운 도구들",
+    palettes: [["#d97757", "#2b2621", "#f0e6d8", "#b5a48b", "#6a8caf"], ["#c96442", "#1f1d1a", "#e8dcc8", "#8a9a5b", "#d4a27f"]],
+  },
+};
+const hallOrder = (c) => {
+  const i = Object.keys(HALLS).indexOf(c);
+  return i === -1 ? 99 : i;
+};
+
+function artwork(seedStr, hall) {
   const r = rng(hash(seedStr));
-  const pal = PALETTES[Math.floor(r() * PALETTES.length)];
+  const own = HALLS[hall]?.palettes;
+  const pal = own ? own[Math.floor(r() * own.length)] : PALETTES[Math.floor(r() * PALETTES.length)];
   const pick = () => pal[Math.floor(r() * pal.length)];
   const W = 400, H = 300;
   const style = Math.floor(r() * 4);
@@ -117,14 +151,14 @@ const fmtDate = (d) => d.replaceAll("-", ". ");
 
 /* ───── 화면: 전시실(홈) ───── */
 function renderHome() {
-  const halls = ["전체", ...new Set(NOTES.map((n) => n.category))];
+  const halls = ["전체", ...[...new Set(NOTES.map((n) => n.category))].sort((a, b) => hallOrder(a) - hallOrder(b))];
   const tagCount = new Set(NOTES.flatMap((n) => n.tags)).size;
 
   app.innerHTML = `
     <section class="hero">
-      <div class="eyebrow">Permanent Collection</div>
-      <h1>배움의 <em>전시실</em></h1>
-      <p>하루하루 공부한 것들을 한 점의 작품처럼 걸어둡니다.<br/>천천히 둘러보세요.</p>
+      <div class="eyebrow">DevOps × AI Collection</div>
+      <h1>인프라의 <em>전시실</em></h1>
+      <p>AWS · Kubernetes · ArgoCD · Jenkins, 그리고 AI와 Claude.<br/>운영하며 배운 것들을 한 점씩 걸어둡니다.</p>
       <div class="stats">
         <div class="stat"><b>${NOTES.length}</b><span>작품</span></div>
         <div class="stat"><b>${halls.length - 1}</b><span>전시관</span></div>
@@ -155,7 +189,7 @@ function renderHome() {
 function exhibitCard(n) {
   return `
     <a class="exhibit reveal" href="#/note/${encodeURIComponent(n.slug)}">
-      <div class="spot"><div class="frame"><div class="mat">${artwork(n.slug)}</div></div></div>
+      <div class="spot"><div class="frame"><div class="mat">${artwork(n.slug, n.category)}</div></div></div>
       <div class="plaque">
         <div class="no">No. ${String(n.no).padStart(3, "0")}</div>
         <h3>${esc(n.title)}</h3>
@@ -181,9 +215,11 @@ function renderWall() {
     const groups = {};
     list.forEach((n) => (groups[n.category] ||= []).push(n));
     wall.innerHTML = Object.entries(groups)
+      .sort((a, b) => hallOrder(a[0]) - hallOrder(b[0]))
       .map(
         ([cat, items], i) => `
-        <h2 class="hall-title"><small>HALL ${String.fromCharCode(65 + i)}</small>${esc(cat)}</h2>
+        <h2 class="hall-title"><small>HALL ${String.fromCharCode(65 + i)}${HALLS[cat] ? ` · ${HALLS[cat].en.toUpperCase()}` : ""}</small>${esc(cat)}</h2>
+        ${HALLS[cat] ? `<p class="hall-desc">${esc(HALLS[cat].desc)}</p>` : ""}
         <div class="gallery">${items.map(exhibitCard).join("")}</div>`
       )
       .join("");
@@ -215,7 +251,7 @@ async function renderNote(slug) {
         <div class="meta">${fmtDate(n.date)} · ${n.minutes}분 감상</div>
         ${n.tags.length ? `<div class="tags">${n.tags.map((t) => `<span class="tag">#${esc(t)}</span>`).join("")}</div>` : ""}
       </header>
-      <div class="room-hero reveal"><div class="frame"><div class="mat">${artwork(n.slug)}</div></div></div>
+      <div class="room-hero reveal"><div class="frame"><div class="mat">${artwork(n.slug, n.category)}</div></div></div>
       <div class="room-body">
         <div class="paper reveal">${html}</div>
         <aside class="toc"></aside>
