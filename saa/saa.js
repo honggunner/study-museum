@@ -48,11 +48,14 @@ window.SAA = (() => {
     unseen: () => { const s = stats().q; return { title: "안 푼 문제만", ids: ALL().filter((q) => !s[q.id]).map((q) => q.id) }; },
   };
 
-  function start(mode, ids) {
+  function start(mode, ids, { direct = false } = {}) {
+    const go = (h) => (direct ? location.replace(h) : (location.hash = h));
+    if (!ids && !MODES[mode]) { go("#/saa"); return; }
     const cur = ls.get(K.session);
+    if (cur && direct) { go("#/saa/run"); return; } // 바로가기 링크: 풀던 게 있으면 이어서
     if (cur && !confirm(`진행 중인 「${cur.title}」이(가) 있습니다. 버리고 새로 시작할까요?`)) return;
     const base = ids ? { title: "틀린 문제 다시 풀기", ids } : MODES[mode]();
-    if (!base.ids.length) { alert(mode === "wrong" ? "오답노트가 비어 있어요. 먼저 문제를 풀어 보세요." : "풀 문제가 없어요."); return; }
+    if (!base.ids.length) { alert(mode === "wrong" ? "오답노트가 비어 있어요. 먼저 문제를 풀어 보세요." : "풀 문제가 없어요."); if (direct) go("#/saa"); return; }
     const order = shuffle(base.ids);
     ls.set(K.session, {
       mode, title: base.title, timed: !!base.timed, instant: !base.timed,
@@ -60,7 +63,7 @@ window.SAA = (() => {
       perm: Object.fromEntries(order.map((id) => [id, shuffle(byId(id).o.map((_, i) => i))])),
       ans: {}, flag: {}, checked: {}, idx: 0, used: 0, startedAt: Date.now(),
     });
-    location.hash = "#/saa/run";
+    go("#/saa/run");
   }
 
   /* ── 기록 ── */
@@ -135,23 +138,24 @@ window.SAA = (() => {
 
     app.innerHTML = `
       <section class="saa">
-        <div class="saa-hero reveal">
-          <span class="label">AWS Certified · Solutions Architect – Associate (SAA-C03)</span>
+        <div class="saa-hero">
+          <span class="label">AWS SAA-C03 · 모의고사</span>
           <h1>SAA <span class="grad">LAB</span></h1>
-          <p class="sub">실전과 같은 65문항·130분 모의고사, 도메인별 연습, 오답노트. 문제는 전부 직접 만든 연습 문제이고, 풀이 기록은 이 브라우저에만 저장됩니다.</p>
-          <div class="saa-facts">
-            <span><b>65</b>문항(채점 50 + 비채점 15)</span><span><b>130</b>분</span><span>합격 <b>720</b>/1000</span><span>객관식 · 복수 응답</span>
-          </div>
+          <p class="sub">문제를 풀고 답을 고르면 채점과 해설이 나옵니다. 실전처럼 65문항·130분으로 풀거나, 한 문제씩 바로 정답을 확인하세요.</p>
         </div>
 
-        ${sess ? `<a class="saa-resume hud reveal" href="#/saa/run" style="--accent:#ffb547">
-          <span class="label">IN PROGRESS</span><b>${esc(sess.title)}</b>
+        ${sess ? `<a class="saa-resume hud" href="#/saa/run" style="--accent:#ffb547">
+          <span class="label">풀던 문제가 있어요</span><b>${esc(sess.title)}</b>
           <small>${Object.keys(sess.ans).length}/${sess.ids.length} 응답 · ${sess.timed ? "남은 시간 " + fmtTime(EXAM.minutes * 60000 - sess.used) : "연습 모드"}</small>
           <span class="go">이어서 풀기 →</span></a>` : ""}
 
-        <div class="stats">
-          ${[["QUESTION BANK", all.length, "#38e1ff"], ["SOLVED", `${seen.length}/${all.length}`, "#4da3ff"], ["ACCURACY", tries ? acc + "%" : "—", "#b48cff"], ["BEST MOCK", best == null ? "—" : best + "%", best != null && best >= EXAM.pass ? "#3dffa8" : "#ffb547"]]
-            .map(([k, v, c]) => `<div class="stat hud reveal" style="--accent:${c}"><small>${k}</small><b>${v}</b></div>`).join("")}
+        <div class="saa-cta">
+          <button class="saa-cta-btn main" type="button" data-start="exam-r">
+            <b>▶ 모의고사 시작</b><small>실전처럼 65문항 · 130분 · 끝나고 채점</small>
+          </button>
+          <button class="saa-cta-btn" type="button" data-start="quick">
+            <b>⚡ 10문제 바로 풀기</b><small>한 문제씩 바로 정답·해설 확인</small>
+          </button>
         </div>
 
         <h2 class="saa-h reveal"><span class="label">01</span> 모의고사 <small>실전 모드 · 끝나고 채점 · 시간 제한 130분</small></h2>
@@ -169,7 +173,11 @@ window.SAA = (() => {
           ${Object.entries(DOMAINS).map(([d, D]) => mode(`d-${d}`, `D${d} ${D.name}`, `${D.en} · ${all.filter((q) => q.d === +d).length}문제 · 시험 비중 ${D.weight}%`, D.color)).join("")}
         </div>
 
-        <h2 class="saa-h reveal"><span class="label">03</span> 도메인별 실력</h2>
+        <h2 class="saa-h reveal"><span class="label">03</span> 내 실력</h2>
+        <div class="stats">
+          ${[["QUESTION BANK", all.length, "#38e1ff"], ["SOLVED", `${seen.length}/${all.length}`, "#4da3ff"], ["ACCURACY", tries ? acc + "%" : "—", "#b48cff"], ["BEST MOCK", best == null ? "—" : best + "%", best != null && best >= EXAM.pass ? "#3dffa8" : "#ffb547"]]
+            .map(([k, v, c]) => `<div class="stat hud reveal" style="--accent:${c}"><small>${k}</small><b>${v}</b></div>`).join("")}
+        </div>
         <div class="saa-doms hud reveal">${dom}</div>
 
         ${materials.length ? `
@@ -398,6 +406,7 @@ window.SAA = (() => {
   function render(path) {
     if (path === "/saa/run") renderRun();
     else if (path === "/saa/result") renderResult();
+    else if (path.startsWith("/saa/go/")) start(path.slice(8), null, { direct: true }); // 예: #/saa/go/exam-r
     else renderHome();
   }
 

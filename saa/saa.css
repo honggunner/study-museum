@@ -13,6 +13,21 @@
 .saa-h .label { color: var(--cyan); }
 .saa-h small { font-size: 12.5px; color: var(--text-faint); font-weight: 400; }
 
+/* 첫 화면 시작 버튼 */
+.saa-cta { display: grid; grid-template-columns: 1.4fr 1fr; gap: 12px; margin: 22px 0 8px; }
+.saa-cta-btn {
+  display: flex; flex-direction: column; gap: 4px; align-items: flex-start; text-align: left; cursor: pointer;
+  padding: 20px 22px; border-radius: 16px; font: inherit; color: var(--text);
+  background: var(--glass); border: 1px solid var(--line-2); transition: transform .15s, box-shadow .2s;
+}
+.saa-cta-btn b { font-size: 20px; }
+.saa-cta-btn small { font-size: 13px; color: var(--text-dim); }
+.saa-cta-btn.main { background: linear-gradient(120deg, rgba(56, 225, 255, .95), rgba(61, 255, 168, .9)); border-color: transparent; color: #021018; }
+.saa-cta-btn.main small { color: rgba(2, 16, 24, .75); }
+.saa-cta-btn:hover { box-shadow: var(--glow); }
+.saa-cta-btn:active { transform: scale(.98); }
+.saa-resume + .saa-cta { margin-top: 12px; }
+
 /* 모드 카드 */
 .saa-modes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); gap: 12px; }
 .saa-mode {
@@ -174,6 +189,10 @@
   .topnav { gap: 12px; }
   .cmdk-btn { padding: 6px 12px; }
   .cmdk-btn kbd { display: none; }
+  .saa-cta { grid-template-columns: 1fr; }
+  .saa-cta-btn { padding: 18px 20px; }
+  .saa-hero { padding-top: 8px; }
+  .saa-hero h1 { font-size: 40px; margin: 10px 0 8px; }
   .saa-result { grid-template-columns: 1fr; justify-items: center; text-align: center; }
   .saa-result-actions { justify-content: center; }
   .saa-hrow { grid-template-columns: 74px 1fr auto; }
