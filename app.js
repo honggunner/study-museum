@@ -13,6 +13,7 @@ const FINE = matchMedia("(pointer: fine)").matches;
 /* ───── 전시관 정의 (순서 = 전시 순서) ───── */
 const HALLS = {
   AWS:          { en: "Cloud Infrastructure",    color: "#ffb547", art: ["globe", "radar"],  desc: "VPC, IAM, EKS… 클라우드 위에 쌓아 올린 인프라의 설계도" },
+  "AWS SAA":    { en: "Certification Track",     color: "#3dffa8", art: ["radar", "hex", "eq"], desc: "Solutions Architect – Associate 합격을 위한 도메인별 정리. 문제는 SAA LAB에서" },
   Kubernetes:   { en: "Container Orchestration", color: "#4da3ff", art: ["hex", "nodes"],    desc: "파드가 태어나고 스케일되고 사라지는, 클러스터의 생태계" },
   ArgoCD:       { en: "GitOps Delivery",         color: "#ff7a45", art: ["nodes", "radar"],  desc: "Git이 곧 진실이 되는 선언적 배포의 세계" },
   Jenkins:      { en: "CI Pipelines",            color: "#ff4d6a", art: ["eq", "hex"],       desc: "코드가 빌드되고 테스트되어 이미지가 되기까지의 파이프라인" },
@@ -147,7 +148,8 @@ const stripFrontmatter = (md) => md.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, "
 /* ───── 부팅 시퀀스 ───── */
 function boot() {
   const el = $("#boot");
-  if (REDUCED || store.get("booted")) { el.remove(); return Promise.resolve(); }
+  // SAA LAB으로 바로 들어오면(폰에서 문제 풀기) 부팅 연출을 건너뛴다
+  if (REDUCED || store.get("booted") || location.hash.startsWith("#/saa")) { el.remove(); return Promise.resolve(); }
   store.set("booted", "1");
   return new Promise((resolve) => {
     const log = $("#boot-log"), pct = $("#boot-pct");
@@ -211,6 +213,7 @@ function renderHome() {
         <div class="hero-actions">
           <a class="btn primary" href="#exhibits" id="go-exhibits">모듈 탐색 ↓</a>
           <button class="btn" type="button" id="hero-cmdk">빠른 검색 <kbd>⌘K</kbd></button>
+          <a class="btn" href="#/saa" style="border-color:#3dffa8;color:#3dffa8">SAA 모의고사 →</a>
         </div>
       </div>
       ${reactor()}
@@ -485,11 +488,16 @@ async function route() {
   const h = location.hash.slice(1) || "/";
   if (!h.startsWith("/")) return; // 페이지 내 앵커
   closeCmdk();
-  $$(".topnav a").forEach((a) => a.classList.toggle("active", a.dataset.nav === (h.startsWith("/note/") ? "" : h)));
+  const nav = h.startsWith("/note/") ? "" : h.startsWith("/saa") ? "/saa" : h;
+  $$(".topnav a").forEach((a) => a.classList.toggle("active", a.dataset.nav === nav));
   $("#progress").style.width = "0";
   try {
     if (h.startsWith("/note/")) await renderNote(decodeURIComponent(h.slice(6)));
     else if (h === "/archive") renderArchive();
+    else if (h.startsWith("/saa")) {
+      if (!window.SAA) throw new Error("SAA LAB 스크립트를 불러오지 못했습니다");
+      window.SAA.render(h);
+    }
     else { renderHome(); }
   } catch (err) {
     app.innerHTML = `<div class="empty">// ERROR: ${esc(err.message)}<br/><small>로컬에서는 npm run dev 로 열어주세요.</small></div>`;
