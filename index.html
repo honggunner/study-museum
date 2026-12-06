@@ -11,7 +11,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=JetBrains+Mono:wght@400;500;700&family=Noto+Sans+KR:wght@300;400;500;700;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css" />
   <link rel="stylesheet" href="style.css" />
-  <link rel="stylesheet" href="saa/saa.css" />
+  <link rel="stylesheet" href="lab/lab.css" />
 </head>
 <body>
   <canvas id="bg" aria-hidden="true"></canvas>
@@ -41,7 +41,7 @@
     <nav class="topnav">
       <a href="#/" data-nav="/">EXHIBITS</a>
       <a href="#/archive" data-nav="/archive">ARCHIVE</a>
-      <a href="#/saa" data-nav="/saa" class="keep">SAA LAB</a>
+      <a href="#/lab" data-nav="/lab" class="keep">CERT LAB</a>
       <button class="cmdk-btn" id="cmdk-open" type="button" aria-label="검색 열기">
         <span>검색</span><kbd>⌘K</kbd>
       </button>
@@ -75,12 +75,19 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/groovy.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dockerfile.min.js"></script>
-  <!-- SAA LAB: 문제은행 → 엔진 순서로 로드 -->
+  <!-- CERT LAB: 공통 엔진 → 시험별 문제은행 → 시험 설정 순서로 로드 -->
+  <script src="lab/lab.js"></script>
   <script src="saa/q1-secure.js"></script>
   <script src="saa/q2-resilient.js"></script>
   <script src="saa/q3-performance.js"></script>
   <script src="saa/q4-cost.js"></script>
   <script src="saa/saa.js"></script>
+  <script src="sap/q1-design.js"></script>
+  <script src="sap/q2-security.js"></script>
+  <script src="sap/q3-cost.js"></script>
+  <script src="sap/q4-resilience.js"></script>
+  <script src="sap/q5-operations.js"></script>
+  <script src="sap/sap.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

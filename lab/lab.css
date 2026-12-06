@@ -180,7 +180,27 @@
 .saa-noans { color: #ffb547; font-size: 13px; margin: 4px 0; }
 .saa-e { font-size: 14px; line-height: 1.8; color: var(--text); border-top: 1px dashed var(--line); padding-top: 10px; word-break: keep-all; overflow-wrap: anywhere; }
 
-/* 상단 메뉴: 모바일에서도 SAA LAB 링크는 보이게 */
+/* 시험 전환 탭 (SAA · SAP · ALL) */
+.lab-switch { display: inline-flex; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--glass); margin-bottom: 6px; }
+.lab-switch a { --c: var(--cyan); font-family: var(--mono); font-size: 12px; letter-spacing: .12em; color: var(--text-dim); text-decoration: none; padding: 6px 14px; border-radius: 8px; transition: color .15s, background .15s; }
+.lab-switch a:hover { color: var(--c); }
+.lab-switch a.on { color: #021018; background: var(--c); font-weight: 700; }
+
+/* 허브 카드 (#/lab) */
+.lab-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-top: 22px; }
+.lab-card { display: flex; flex-direction: column; gap: 12px; padding: 22px; border-color: var(--accent); box-shadow: 0 0 28px -12px var(--accent); }
+.lab-card .label { color: var(--accent); }
+.lab-card h2 { font-family: var(--display); font-size: 40px; line-height: 1; margin: 0; letter-spacing: .04em; color: var(--accent); }
+.lab-card h2 small { font-family: var(--mono); font-size: 12px; letter-spacing: .14em; color: var(--text-dim); margin-left: 6px; text-transform: uppercase; }
+.lab-card p { margin: 0; color: var(--text-dim); font-size: 14px; }
+.lab-meta { display: flex; flex-wrap: wrap; gap: 6px; }
+.lab-meta span { font-family: var(--mono); font-size: 11.5px; color: var(--text-dim); border: 1px solid var(--line); border-radius: 7px; padding: 3px 8px; }
+.lab-meta b { color: var(--text); }
+.lab-card .saa-cta-btn { text-decoration: none; }
+.lab-open { font-family: var(--mono); font-size: 12px; letter-spacing: .08em; color: var(--accent); text-decoration: none; align-self: flex-start; padding: 4px 0; }
+.lab-open:hover { text-decoration: underline; }
+
+/* 상단 메뉴: 모바일에서도 CERT LAB 링크는 보이게 */
 .topnav a.keep { color: #3dffa8; white-space: nowrap; }
 .cmdk-btn span { white-space: nowrap; }
 
