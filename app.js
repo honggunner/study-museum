@@ -16,6 +16,7 @@ const HALLS = {
   "AWS SAA":    { en: "Certification Track",     color: "#3dffa8", art: ["radar", "hex", "eq"], desc: "Solutions Architect – Associate 합격을 위한 도메인별 정리. 문제는 SAA LAB에서" },
   "AWS SAP":    { en: "Professional Track",      color: "#ffd166", art: ["globe", "nodes", "eq"], desc: "Solutions Architect – Professional(SAP-C03) 도메인별 정리. 문제는 SAP LAB에서" },
   Kubernetes:   { en: "Container Orchestration", color: "#4da3ff", art: ["hex", "nodes"],    desc: "파드가 태어나고 스케일되고 사라지는, 클러스터의 생태계" },
+  CKA:          { en: "Kubernetes Certification", color: "#7aa2ff", art: ["hex", "nodes", "eq"], desc: "Certified Kubernetes Administrator 도메인별 정리와 kubectl 치트시트. 문제는 CKA LAB에서" },
   ArgoCD:       { en: "GitOps Delivery",         color: "#ff7a45", art: ["nodes", "radar"],  desc: "Git이 곧 진실이 되는 선언적 배포의 세계" },
   Jenkins:      { en: "CI Pipelines",            color: "#ff4d6a", art: ["eq", "hex"],       desc: "코드가 빌드되고 테스트되어 이미지가 되기까지의 파이프라인" },
   "AI & Claude":{ en: "AI Engineering",          color: "#b48cff", art: ["radar", "globe", "eq"], desc: "LLM과 Claude로 운영을 자동화하는 새로운 도구들" },
@@ -150,7 +151,7 @@ const stripFrontmatter = (md) => md.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, "
 function boot() {
   const el = $("#boot");
   // CERT LAB으로 바로 들어오면(폰에서 문제 풀기) 부팅 연출을 건너뛴다
-  if (REDUCED || store.get("booted") || /^#\/(saa|sap|lab)(\/|$)/.test(location.hash)) { el.remove(); return Promise.resolve(); }
+  if (REDUCED || store.get("booted") || /^#\/(saa|sap|cka|lab)(\/|$)/.test(location.hash)) { el.remove(); return Promise.resolve(); }
   store.set("booted", "1");
   return new Promise((resolve) => {
     const log = $("#boot-log"), pct = $("#boot-pct");
@@ -489,7 +490,7 @@ async function route() {
   const h = location.hash.slice(1) || "/";
   if (!h.startsWith("/")) return; // 페이지 내 앵커
   closeCmdk();
-  const lab = h.match(/^\/(saa|sap|lab)(\/|$)/);
+  const lab = h.match(/^\/(saa|sap|cka|lab)(\/|$)/);
   const nav = h.startsWith("/note/") ? "" : lab ? "/lab" : h;
   $$(".topnav a").forEach((a) => a.classList.toggle("active", a.dataset.nav === nav));
   $("#progress").style.width = "0";

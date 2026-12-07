@@ -1,6 +1,7 @@
 /* SAA LAB 설정 — AWS Certified Solutions Architect – Associate (SAA-C03) */
 Lab({
   key: "saa",
+  track: "aws",
   short: "SAA",
   code: "SAA-C03",
   level: "Associate",
