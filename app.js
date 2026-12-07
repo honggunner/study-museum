@@ -493,6 +493,48 @@ addEventListener("scroll", () => {
 const clock = () => ($("#sb-clock").textContent = new Date().toLocaleTimeString("en-GB"));
 clock(); setInterval(clock, 1000);
 
+/* ───── 라이브 파비콘: 탭에서도 리액터 코어가 돈다. 색은 보고 있는 전시관을 따라간다 ───── */
+const favicon = (() => {
+  const link = $('link[rel="icon"][type="image/svg+xml"]') || $('link[rel="icon"]');
+  if (!link) return { setColor() {} };
+  const S = 64, C = S / 2;
+  const cv = Object.assign(document.createElement("canvas"), { width: S, height: S });
+  const g = cv.getContext("2d");
+  const tint = (hex, k) => { // k>0: 흰색 쪽으로, k<0: 검정 쪽으로
+    const n = parseInt(hex.slice(1), 16), ch = [n >> 16, (n >> 8) & 255, n & 255];
+    return `rgb(${ch.map((v) => Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k))).join(",")})`;
+  };
+  let color = "#38e1ff", hi = tint(color, 0.45), deep = tint(color, -0.82);
+  const t0 = performance.now();
+  const arc = (r, a0, a1, w, c) => { g.beginPath(); g.arc(C, C, r, a0, a1); g.lineWidth = w; g.strokeStyle = c; g.stroke(); };
+  function draw() {
+    const t = REDUCED ? 0 : (performance.now() - t0) / 1000;
+    g.clearRect(0, 0, S, S);
+    // 배경 패널
+    const bg = g.createRadialGradient(C, C, 2, C, C, 40);
+    bg.addColorStop(0, deep); bg.addColorStop(1, "#03070d");
+    g.fillStyle = bg; g.beginPath(); g.roundRect(0, 0, S, S, 14); g.fill();
+    g.lineCap = "round"; g.shadowColor = color; g.shadowBlur = 6;
+    // 바깥 링 + 역회전 눈금
+    arc(26, 0, Math.PI * 2, 3.2, color);
+    g.setLineDash([2, 8.9]); g.lineDashOffset = t * 14; arc(26, 0, Math.PI * 2, 3.2, hi); g.setLineDash([]);
+    // 회전 아크 두 개 (사이트 로고의 위/아래 호)
+    const a = t * Math.PI * 2 / 3 - Math.PI / 2;
+    arc(19, a, a + 1.1, 4.4, hi); arc(19, a + Math.PI, a + Math.PI + 1.1, 4.4, hi);
+    // 맥동하는 코어
+    const r = 10.5 + Math.sin(t * Math.PI * 2 / 2.4) * 1.8;
+    const core = g.createRadialGradient(C, C, 0, C, C, r);
+    core.addColorStop(0, "#fff"); core.addColorStop(0.45, hi); core.addColorStop(1, "rgba(0,0,0,0)");
+    g.shadowBlur = 10; g.fillStyle = core; g.beginPath(); g.arc(C, C, r, 0, Math.PI * 2); g.fill();
+    g.shadowBlur = 0; g.fillStyle = "#fff"; g.beginPath(); g.arc(C, C, 4.6, 0, Math.PI * 2); g.fill();
+    link.type = "image/png"; link.href = cv.toDataURL("image/png");
+  }
+  draw();
+  if (!REDUCED) setInterval(draw, 80); // ~12fps. 백그라운드 탭에서는 브라우저가 알아서 늦춘다
+  return { setColor(c) { if (c === color) return; color = c; hi = tint(c, 0.45); deep = tint(c, -0.82); draw(); } };
+})();
+const LAB_HALL = { saa: "AWS SAA", sap: "AWS SAP", cka: "CKA" };
+
 /* ───── 등장 애니메이션 ───── */
 let revealIO;
 function observeReveal() {
@@ -512,6 +554,8 @@ async function route() {
   const nav = h.startsWith("/note/") ? "" : lab ? "/lab" : h;
   $$(".topnav a").forEach((a) => a.classList.toggle("active", a.dataset.nav === nav));
   $("#progress").style.width = "0";
+  const hall = h.startsWith("/note/") ? NOTES.find((n) => n.slug === decodeURIComponent(h.slice(6)))?.category : lab && LAB_HALL[lab[1]];
+  favicon.setColor(colorOf(hall));
   try {
     if (h.startsWith("/note/")) await renderNote(decodeURIComponent(h.slice(6)));
     else if (h === "/archive") renderArchive();

@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- STUDY//MUSEUM 리액터 코어 파비콘. Firefox는 SVG 애니메이션까지 재생한다. -->
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="50%" r="60%">
+      <stop offset="0" stop-color="#0b2a3a"/>
+      <stop offset="1" stop-color="#03070d"/>
+    </radialGradient>
+    <radialGradient id="core" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset=".45" stop-color="#8ff0ff"/>
+      <stop offset="1" stop-color="#38e1ff" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="1.6" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#bg)"/>
+  <g filter="url(#glow)" fill="none" stroke-linecap="round">
+    <!-- 바깥 링 + 눈금 -->
+    <circle cx="32" cy="32" r="26" stroke="#38e1ff" stroke-width="3.2"/>
+    <circle cx="32" cy="32" r="26" stroke="#8ff0ff" stroke-width="3.2" stroke-dasharray="2 8.9" opacity=".9">
+      <animateTransform attributeName="transform" type="rotate" from="0 32 32" to="-360 32 32" dur="12s" repeatCount="indefinite"/>
+    </circle>
+    <!-- 회전하는 아크 (사이트 로고의 위/아래 호) -->
+    <g>
+      <path d="M32 13 A19 19 0 0 1 49.5 24.5" stroke="#8ff0ff" stroke-width="4.4"/>
+      <path d="M32 51 A19 19 0 0 1 14.5 39.5" stroke="#8ff0ff" stroke-width="4.4"/>
+      <animateTransform attributeName="transform" type="rotate" from="0 32 32" to="360 32 32" dur="3s" repeatCount="indefinite"/>
+    </g>
+  </g>
+  <!-- 코어 -->
+  <circle cx="32" cy="32" r="12" fill="url(#core)">
+    <animate attributeName="r" values="12;9;12" dur="2.4s" repeatCount="indefinite"/>
+  </circle>
+  <circle cx="32" cy="32" r="5" fill="#ffffff"/>
+</svg>
