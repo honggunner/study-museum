@@ -1,6 +1,7 @@
 /* SAP LAB 설정 — AWS Certified Solutions Architect – Professional (SAP-C03) */
 Lab({
   key: "sap",
+  track: "aws",
   short: "SAP",
   code: "SAP-C03",
   level: "Professional",

@@ -1,9 +1,14 @@
-/* ═══════════ CERT LAB — 자격증 모의고사 엔진 (SAA · SAP 공용) ═══════════
+/* ═══════════ CERT LAB — 자격증 모의고사 엔진 (SAA · SAP · CKA 공용) ═══════════
  * app.js의 전역 헬퍼($, $$, esc, app, NOTES, observeReveal)를 사용한다.
  * 시험마다 Lab({...}) 설정으로 인스턴스를 만들고 window.LABS[key]에 등록한다.
  * 기록은 이 브라우저의 localStorage에만 저장된다(키: "<key>:session|stats|last").
+ * cfg.track으로 허브(#/lab)에서 트랙별로 묶는다(TRACKS 순서 = 화면 순서).
  */
 window.LABS = window.LABS || {};
+window.LAB_TRACKS = {
+  aws: { label: "AWS Certification Track", title: "AWS", desc: "Associate로 기초를 다지고, Professional로 넘어가세요." },
+  k8s: { label: "Kubernetes Certification Track · CNCF", title: "Kubernetes", desc: "AWS와 별개인 CNCF·Linux Foundation 자격증이에요. 실제 시험은 터미널 실습형이라, 여기서는 명령어와 YAML을 고르는 문제로 개념을 다집니다." },
+};
 
 window.Lab = (cfg) => {
   const { key, domains: DOMAINS, exam: EXAM, perSet: PER_SET } = cfg;
@@ -28,7 +33,10 @@ window.Lab = (cfg) => {
   const ofDomain = (d) => ALL().filter((q) => q.d === d).sort((a, b) => a.id.localeCompare(b.id));
   const shuffle = (arr) => { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const isCorrect = (q, ans = []) => ans.length === q.a.length && [...ans].sort().join() === [...q.a].sort().join();
-  const rich = (s) => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\n/g, "<br/>");
+  // ```블록``` → <pre>(YAML·셸 출력), `인라인` → <code>, **굵게** → <b>, 줄바꿈 → <br/>
+  const rich = (s) => esc(s).split(/```\n?([\s\S]*?)\n?```\n?/).map((part, i) => (i % 2
+    ? `<pre class="lab-code">${part}</pre>`
+    : part.replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+?)\*\*/g, "<b>$1</b>").replace(/\n/g, "<br/>"))).join("");
   const wrongIds = () => Object.entries(stats().q).filter(([id, v]) => v.last === false && byId(id)).map(([id]) => id);
   // 도메인 비율을 지키면서 겹치지 않게 만들 수 있는 고정 세트 수
   const setCount = () => Math.min(...DKEYS.map((d) => Math.floor(ofDomain(d).length / PER_SET[d])));
@@ -118,7 +126,7 @@ window.Lab = (cfg) => {
   const fmtDay = (t) => { const d = new Date(t); return `${d.getMonth() + 1}.${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
   const bar = (pct, color) => `<div class="saa-bar"><i style="width:${pct}%;background:${color};box-shadow:0 0 8px ${color}"></i></div>`;
   const noteLink = (slug, text) => (slug && NOTES.some((n) => n.slug === slug) ? `<a class="saa-notelink" href="#/note/${encodeURIComponent(slug)}">${text}</a>` : "");
-  const switcher = () => `<nav class="lab-switch">${Object.values(window.LABS).map((L) => `<a href="#/${L.cfg.key}" class="${L.cfg.key === key ? "on" : ""}" style="--c:${L.cfg.color}">${L.cfg.short}</a>`).join("")}<a href="#/lab">ALL</a></nav>`;
+  const switcher = () => `<nav class="lab-switch">${Object.values(window.LABS).filter((L) => L.cfg.track === cfg.track).map((L) => `<a href="#/${L.cfg.key}" class="${L.cfg.key === key ? "on" : ""}" style="--c:${L.cfg.color}">${L.cfg.short}</a>`).join("")}<a href="#/lab">ALL</a></nav>`;
 
   /* ═════════ 대시보드 ═════════ */
   function renderHome() {
@@ -266,7 +274,7 @@ window.Lab = (cfg) => {
 
           <article class="saa-q hud" style="--accent:${D.color}">
             <span class="label">D${q.d} ${D.name} · ${esc(q.t)} · #${esc(q.id)}</span>
-            <p class="saa-stem">${rich(q.q)}</p>
+            <div class="saa-stem">${rich(q.q)}</div>
             ${multi ? `<p class="saa-multi">정답 ${q.a.length}개를 고르세요</p>` : ""}
             <div class="saa-opts">
               ${sess.perm[id].map((oi, k) => {
@@ -279,7 +287,7 @@ window.Lab = (cfg) => {
             ${checked ? `
               <div class="saa-explain ${ok ? "ok" : "ng"}">
                 <b>${ok ? "✓ 정답" : "✗ 오답"}</b> <span>정답: ${sess.perm[id].map((oi, k) => (q.a.includes(oi) ? LETTERS[k] : null)).filter(Boolean).join(", ")}</span>
-                <p>${rich(q.e)}</p>
+                <div class="saa-e-body">${rich(q.e)}</div>
                 ${noteLink(D.note, `📘 ${D.name} 정리 노트 보기`)}
               </div>` : ""}
           </article>
@@ -364,10 +372,10 @@ window.Lab = (cfg) => {
       return `<details class="saa-review ${x.ok ? "ok" : "ng"}" style="--accent:${D.color}">
         <summary><span class="mark">${x.ok ? "✓" : "✗"}</span><span class="n">${i + 1}</span><span class="t">${esc(q.t)}</span><small>D${q.d}</small></summary>
         <div class="saa-review-body">
-          <p class="saa-stem">${rich(q.q)}</p>
+          <div class="saa-stem">${rich(q.q)}</div>
           <ul>${q.o.map((o, oi) => `<li class="${q.a.includes(oi) ? "right" : x.ans.includes(oi) ? "wrong" : ""}">${q.a.includes(oi) ? "✓" : x.ans.includes(oi) ? "✗" : "·"} ${rich(o)}</li>`).join("")}</ul>
           ${x.ans.length ? "" : `<p class="saa-noans">미응답</p>`}
-          <p class="saa-e">${rich(q.e)}</p>
+          <div class="saa-e">${rich(q.e)}</div>
           ${noteLink(D.note, `📘 ${D.name} 정리 노트`)}
         </div>
       </details>`;
@@ -435,26 +443,34 @@ window.Lab = (cfg) => {
 /* ═════════ 허브: #/lab ═════════ */
 window.renderLabHub = () => {
   const labs = Object.values(window.LABS);
+  const tracks = [...Object.keys(window.LAB_TRACKS), ...new Set(labs.map((L) => L.cfg.track).filter((t) => !window.LAB_TRACKS[t]))];
+  const card = (L, i) => {
+    const c = L.cfg, s = L.summary();
+    return `<div class="lab-card hud reveal" style="--accent:${c.color}">
+      <span class="label">STEP ${i + 1} · ${esc(c.code)}</span>
+      <h2>${esc(c.short)} <small>${esc(c.level)}</small></h2>
+      <p>${esc(c.name)}</p>
+      <div class="lab-meta"><span><b>${c.exam.count}</b>문항</span><span><b>${c.exam.minutes}</b>분</span><span>문제은행 <b>${s.total}</b></span><span>푼 문제 <b>${s.solved}</b></span><span>최고 <b>${s.best == null ? "—" : s.best + "%"}</b></span></div>
+      ${s.session ? `<a class="saa-cta-btn" href="#/${c.key}/run"><b>▶ 풀던 문제 이어서</b><small>${esc(s.session.title)}</small></a>` : `<a class="saa-cta-btn main" href="#/${c.key}/go/exam-r" style="background:linear-gradient(120deg, rgba(56,225,255,.95), ${c.color})"><b>▶ 모의고사 시작</b><small>${c.exam.count}문항 · ${c.exam.minutes}분</small></a>`}
+      <a class="lab-open" href="#/${c.key}">${esc(c.short)} LAB 열기 →</a>
+    </div>`;
+  };
   app.innerHTML = `
     <section class="saa">
       <div class="saa-hero">
-        <span class="label">AWS Certification Track</span>
+        <span class="label">Certification Tracks</span>
         <h1>CERT <span class="grad">LAB</span></h1>
-        <p class="sub">Associate로 기초를 다지고, Professional로 넘어가세요. 시험마다 실전과 같은 문항 수·시간으로 모의고사를 풀 수 있어요.</p>
+        <p class="sub">시험마다 도메인 비중에 맞춘 모의고사와 한 문제씩 푸는 연습 모드가 있어요. AWS와 Kubernetes는 서로 다른 트랙으로 나눠 두었습니다.</p>
       </div>
-      <div class="lab-cards">
-        ${labs.map((L, i) => {
-          const c = L.cfg, s = L.summary();
-          return `<div class="lab-card hud reveal" style="--accent:${c.color}">
-            <span class="label">STEP ${i + 1} · ${esc(c.code)}</span>
-            <h2>${esc(c.short)} <small>${esc(c.level)}</small></h2>
-            <p>${esc(c.name)}</p>
-            <div class="lab-meta"><span><b>${c.exam.count}</b>문항</span><span><b>${c.exam.minutes}</b>분</span><span>문제은행 <b>${s.total}</b></span><span>푼 문제 <b>${s.solved}</b></span><span>최고 <b>${s.best == null ? "—" : s.best + "%"}</b></span></div>
-            ${s.session ? `<a class="saa-cta-btn" href="#/${c.key}/run"><b>▶ 풀던 문제 이어서</b><small>${esc(s.session.title)}</small></a>` : `<a class="saa-cta-btn main" href="#/${c.key}/go/exam-r" style="background:linear-gradient(120deg, rgba(56,225,255,.95), ${c.color})"><b>▶ 모의고사 시작</b><small>${c.exam.count}문항 · ${c.exam.minutes}분</small></a>`}
-            <a class="lab-open" href="#/${c.key}">${esc(c.short)} LAB 열기 →</a>
-          </div>`;
-        }).join("")}
-      </div>
+      ${tracks.map((t) => {
+        const T = window.LAB_TRACKS[t] || { label: "Certification Track", title: t, desc: "" };
+        const list = labs.filter((L) => L.cfg.track === t);
+        if (!list.length) return "";
+        return `<div class="lab-track">
+          <h2 class="saa-h reveal"><span class="label">${esc(T.label)}</span> ${esc(T.title)}${T.desc ? ` <small>${esc(T.desc)}</small>` : ""}</h2>
+          <div class="lab-cards">${list.map(card).join("")}</div>
+        </div>`;
+      }).join("")}
     </section>`;
   observeReveal();
   scrollTo(0, 0);
