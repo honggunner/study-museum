@@ -137,6 +137,19 @@ function reactor() {
     </div>`;
 }
 
+/* ───── 큐레이터 홀로그램 ───── */
+const CURATOR = "홍구너";
+function holoId() {
+  return `
+    <div class="holo-id reveal" aria-label="큐레이터 ${CURATOR}">
+      <div class="holo-id-tag"><i></i>CURATOR · ID 0x4847</div>
+      <div class="holo-id-name" data-text="${CURATOR}">${CURATOR}</div>
+      <div class="holo-id-en">HONG · GUNNER</div>
+      <div class="holo-id-beam" aria-hidden="true"></div>
+      <div class="holo-id-base" aria-hidden="true"></div>
+    </div>`;
+}
+
 /* ───── 데이터 ───── */
 async function loadNotes() {
   const res = await fetch("notes.json", { cache: "no-store" });
@@ -162,6 +175,7 @@ function boot() {
       ...halls.map((h) => `> loading module [${h}] ... <span class="ok">OK</span>`),
       `> indexing ${NOTES.length} records ... <span class="ok">OK</span>`,
       "> calibrating holographic display ...",
+      `> authenticating curator [${CURATOR}] ... <span class="ok">VERIFIED</span>`,
       '> <span class="ok">ALL SYSTEMS ONLINE.</span>',
     ];
     let i = 0, done = false;
@@ -209,7 +223,8 @@ function renderHome() {
     <section class="hero">
       <div class="hero-text reveal">
         <span class="label">DevOps × AI · Knowledge System</span>
-        <h1>인프라를 배우고,<br/><span class="grad">기록으로 쌓는다.</span></h1>
+        <h1 class="motto" lang="la">Verba volant,<br/><span class="grad">scripta manent.</span></h1>
+        <p class="motto-ko">말은 날아가고, 기록은 남는다.</p>
         <div class="greet" id="greet"></div>
         <p class="sub">AWS · Kubernetes · ArgoCD · Jenkins, 그리고 AI와 Claude.<br/>운영하며 배운 것들을 하나의 모듈로 저장합니다.</p>
         <div class="hero-actions">
@@ -218,7 +233,10 @@ function renderHome() {
           <a class="btn" href="#/lab" style="border-color:#3dffa8;color:#3dffa8">자격증 모의고사 →</a>
         </div>
       </div>
-      ${reactor()}
+      <div class="hero-visual">
+        ${reactor()}
+        ${holoId()}
+      </div>
     </section>
 
     <div class="stats">

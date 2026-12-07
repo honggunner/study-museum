@@ -150,6 +150,18 @@ body::before { /* 홀로그램 그리드 */
   -webkit-background-clip: text; background-clip: text; color: transparent;
   filter: drop-shadow(0 0 22px rgba(56, 225, 255, .35));
 }
+/* 라틴어 모토: 로마 비문 서체(Cinzel)를 홀로그램 빛으로 */
+.hero h1.motto {
+  font-family: "Cinzel", "Noto Serif KR", serif; font-weight: 700;
+  font-size: clamp(30px, 4.6vw, 64px); line-height: 1.12; letter-spacing: .01em;
+  margin: 18px 0 14px; text-shadow: 0 0 28px rgba(143, 240, 255, .18);
+}
+.hero h1.motto .grad { font-weight: 900; }
+.hero .motto-ko {
+  display: flex; align-items: center; gap: 12px; margin: 0 0 16px;
+  font-family: var(--mono); font-size: 12.5px; letter-spacing: .32em; color: var(--text-dim);
+}
+.hero .motto-ko::before { content: ""; width: 34px; height: 1px; background: linear-gradient(90deg, var(--cyan), transparent); box-shadow: var(--glow); }
 .hero .greet { font-family: var(--mono); font-size: 14px; color: var(--cyan-2); min-height: 1.7em; }
 .hero .greet::after { content: "▍"; animation: blink 1s steps(1) infinite; color: var(--cyan); }
 @keyframes blink { 50% { opacity: 0; } }
@@ -174,6 +186,70 @@ body::before { /* 홀로그램 그리드 */
 .reactor .spin-d { animation: spin 70s linear infinite reverse; }
 .reactor text { font-family: var(--mono); fill: var(--text-dim); font-size: 9px; letter-spacing: .2em; }
 .reactor .core-glow { fill: url(#coreGrad); animation: pulse 3s ease-in-out infinite; transform-origin: 200px 200px; }
+.hero-visual { display: flex; flex-direction: column; align-items: center; width: 100%; justify-self: center; }
+
+/* ── 큐레이터 홀로그램 ── */
+.holo-id { position: relative; isolation: isolate; text-align: center; margin-top: -6px; padding: 0 48px 34px; }
+.holo-id-tag {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-family: var(--mono); font-size: 10px; letter-spacing: .34em; color: var(--cyan);
+  opacity: .85;
+}
+.holo-id-tag i { width: 6px; height: 6px; border-radius: 50%; background: #3dffa8; box-shadow: 0 0 8px #3dffa8; animation: pulse 1.4s infinite; }
+.holo-id-name {
+  position: relative; margin: 6px 0 2px;
+  font-family: var(--sans); font-weight: 900; font-size: clamp(46px, 6vw, 74px); line-height: 1.05; letter-spacing: .14em;
+  padding-left: .14em; /* letter-spacing 때문에 오른쪽으로 쏠리는 것 보정 */
+  /* 위: 홀로그램 주사선, 아래: 무지갯빛 그라데이션 — 둘 다 글자 모양으로 잘라낸다 */
+  background:
+    repeating-linear-gradient(180deg, transparent 0 2px, rgba(3, 7, 13, .5) 2px 4px),
+    linear-gradient(100deg, #e6fdff 0%, #8ff0ff 18%, #b48cff 38%, #ff7ad9 52%, #38e1ff 70%, #e6fdff 100%);
+  background-size: 100% 100%, 260% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 0 14px rgba(143, 240, 255, .45)) drop-shadow(0 0 40px rgba(180, 140, 255, .25));
+  animation: holoShift 7s linear infinite, holoFloat 5s ease-in-out infinite, holoFlicker 6s steps(1) infinite;
+}
+/* 가끔 튀는 RGB 글리치 */
+.holo-id-name::before, .holo-id-name::after {
+  content: attr(data-text); position: absolute; inset: 0; padding-left: inherit;
+  background: none; -webkit-text-fill-color: currentColor; opacity: 0; pointer-events: none;
+}
+.holo-id-name::before { color: #ff3d81; animation: glitchA 6s steps(1) infinite; }
+.holo-id-name::after { color: #38e1ff; animation: glitchB 6s steps(1) infinite; }
+.holo-id-en {
+  font-family: var(--display); font-weight: 500; font-size: 11px; letter-spacing: .6em; padding-left: .6em;
+  color: var(--cyan-2); text-shadow: var(--glow); opacity: .8;
+}
+/* 프로젝터 빔과 받침 */
+.holo-id-beam {
+  position: absolute; z-index: -1; left: 50%; bottom: 14px; width: 260px; height: 150px; transform: translateX(-50%);
+  clip-path: polygon(40% 100%, 60% 100%, 100% 0, 0 0);
+  background: linear-gradient(0deg, rgba(56, 225, 255, .38), rgba(180, 140, 255, .08) 70%, transparent);
+  animation: beam 3.2s ease-in-out infinite;
+}
+.holo-id-base {
+  position: absolute; left: 50%; bottom: 6px; width: 120px; height: 16px; transform: translateX(-50%);
+  border-radius: 50%; border: 1px solid var(--cyan);
+  background: radial-gradient(ellipse at center, rgba(143, 240, 255, .7), rgba(56, 225, 255, .15) 55%, transparent 72%);
+  box-shadow: 0 0 18px rgba(56, 225, 255, .6), 0 0 44px rgba(56, 225, 255, .25);
+}
+@keyframes holoShift { to { background-position: 0 0, 260% 0; } }
+@keyframes holoFloat { 50% { transform: translateY(-6px); } }
+@keyframes holoFlicker { 0%, 100% { opacity: 1; } 41% { opacity: .55; } 42% { opacity: 1; } 77% { opacity: .7; } 78% { opacity: 1; } }
+@keyframes glitchA {
+  0%, 100% { opacity: 0; }
+  62% { opacity: .8; transform: translate(-4px, 1px); clip-path: inset(10% 0 55% 0); }
+  63% { opacity: .8; transform: translate(3px, -1px); clip-path: inset(60% 0 8% 0); }
+  64% { opacity: 0; }
+}
+@keyframes glitchB {
+  0%, 100% { opacity: 0; }
+  62% { opacity: .8; transform: translate(4px, -1px); clip-path: inset(55% 0 12% 0); }
+  63% { opacity: .8; transform: translate(-3px, 1px); clip-path: inset(5% 0 62% 0); }
+  64% { opacity: 0; }
+}
+@keyframes beam { 50% { opacity: .6; } }
+
 .reactor-center {
   position: absolute; inset: 0; display: grid; place-content: center; text-align: center; pointer-events: none;
 }
@@ -388,7 +464,8 @@ body::before { /* 홀로그램 그리드 */
 /* ── 반응형 ── */
 @media (max-width: 960px) {
   .hero { grid-template-columns: 1fr; text-align: left; }
-  .reactor { width: min(80vw, 340px); order: -1; }
+  .reactor { width: min(80vw, 340px); }
+  .hero-visual { order: -1; }
   .room-head { grid-template-columns: 1fr; }
   .room-head .holo { display: none; }
   .room-body { grid-template-columns: 1fr; }
