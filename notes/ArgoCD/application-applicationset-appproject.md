@@ -342,6 +342,122 @@ A. 아니다. applicationset-controller는 Application CR을 만들고 지울 �
 **Q. AppProject 제약은 누가 검사하나?**
 A. argocd-server가 API 요청을 받을 때 한 번, application-controller가 reconcile할 때마다 또 한 번 검사한다. 그래서 `kubectl apply`로 server를 우회해 Application을 만들어도 제약을 벗어나면 sync되지 않는다.
 
+## 추가 학습 (2026-12-11)
+
+Application과 ApplicationSet을 "왜 필요한가"부터 다시 정리했다.
+
+### Application = `kubectl apply`를 계속 지켜지는 약속으로 바꾼 것
+
+`kubectl apply -f apps/my-api/ -n my-api`에는 **무엇을**(폴더), **어디에**(클러스터, 네임스페이스), **언제**(친 순간 한 번)가 들어 있다. Application은 앞의 두 개를 YAML로 저장해 두고, "언제"를 **항상**으로 바꾼 것이다.
+
+| | `kubectl apply` | Application |
+|---|---|---|
+| 실행 시점 | 명령을 친 순간 한 번 | controller가 계속 비교하고 맞춤 |
+| Git이 바뀌면 | 다시 쳐야 함 | 자동 반영 (automated) |
+| 누가 손으로 바꾸면 | 모름 | 감지하고 되돌림 (selfHeal) |
+| Git에서 파일을 지우면 | 클러스터에 그대로 남음 | 클러스터에서도 삭제 (prune) |
+| 현재 상태 확인 | 직접 비교해야 함 | `.status`에 Synced / OutOfSync |
+
+Application도 Deployment처럼 클러스터에 저장되는 리소스라서 `kubectl get/describe/delete application`으로 똑같이 다룬다. UI에서 앱을 만드는 것도 server가 이 CR을 대신 만들어 주는 것이다.
+
+### spec은 사람이, status는 controller가 쓴다
+
+```text
+spec   (사람)        : 무엇을, 어디에, 어떻게
+   ▼ application-controller가 읽고 일함
+status (controller)  : sync.status, sync.revision, health.status, resources
+```
+
+**Sync와 Health는 다른 질문이다.**
+- Sync: Git에 적힌 대로 되어 있나?
+- Health: 그게 잘 돌아가고 있나?
+
+그래서 **Synced인데 Degraded**일 수 있다. Git에 적힌 그대로 배포했지만 이미지 태그가 잘못돼 Pod가 CrashLoopBackOff인 경우다.
+
+### Application 하나의 일생
+
+```text
+① 생성       kubectl apply, UI, CLI
+② 첫 비교     클러스터에 아무것도 없음 → OutOfSync, Missing
+③ Sync       controller가 리소스를 apply
+④ 진행 중     Pod가 뜨는 중 → Synced, Progressing
+⑤ 정상       Synced, Healthy
+⑥ Git 변경    새 커밋 감지 → OutOfSync → 자동 sync → ④, ⑤
+⑦ 삭제       finalizer가 있으면 배포된 리소스도 함께 삭제
+```
+
+### ApplicationSet이 필요한 순간: 복사해서 붙여넣기를 시작할 때
+
+`my-api`를 dev, stage, prod에 배포하려고 Application 3개를 만들면, 서로 다른 곳은 **환경 이름과 클러스터 주소 두 군데뿐**이다. 서비스가 20개면 파일이 60개가 되고, `syncPolicy` 하나를 바꾸려면 60개를 다 고쳐야 한다.
+
+ApplicationSet은 바뀌는 부분을 **generator(값 목록)**로, 나머지를 **template(공통 틀)**으로 나눈다.
+
+```text
+generator (바뀌는 값)              template (공통 틀)
+env=dev,   cluster=dev..     ×    name: my-api-{{.env}}
+env=stage, cluster=stg..          path: overlays/{{.env}}
+env=prod,  cluster=prd..          server: {{.cluster}}
+               ▼ 값 한 줄마다 Application 하나
+      my-api-dev, my-api-stage, my-api-prod
+```
+
+### ApplicationSet도 "목록을 계속 맞추는" controller다
+
+Application이 Git ↔ 클러스터를 맞추듯, applicationset-controller는 **generator 결과 ↔ Application 목록**을 맞춘다. 같은 원리를 한 단계 위에서 한다.
+
+```text
+           applicationset-controller              application-controller
+ApplicationSet ─────────────────► Application ×N ─────────────────► 클러스터 리소스
+  (목록을 맞춤)                     (Git을 맞춤)
+```
+
+| 이렇게 하면 | 결과 |
+|---|---|
+| 목록에 `env: qa` 추가 | `my-api-qa` 자동 생성 |
+| 목록에서 `stage` 제거 | `my-api-stage` 자동 삭제 |
+| template의 `syncPolicy` 수정 | 생성된 Application 전부에 반영 |
+| `my-api-prod`를 UI에서 수정 | 다음 확인 때 template 기준으로 되돌아감 |
+
+### Git directory generator: 폴더가 곧 앱 목록
+
+```text
+infra/apps/
+├── my-api/
+├── billing/
+└── notification/
+```
+
+```yaml
+generators:
+  - git:
+      repoURL: https://github.com/example/infra.git
+      revision: main
+      directories:
+        - path: apps/*
+template:
+  metadata:
+    name: '{{.path.basename}}'     # my-api, billing, notification
+  spec:
+    source:
+      path: '{{.path.path}}'       # apps/my-api, apps/billing, ...
+```
+
+새 서비스는 `apps/` 아래에 폴더를 만들어 push하기만 하면 된다. 반대로 **폴더 이름을 바꾸면** generator 입장에서는 기존 앱이 목록에서 사라지고 새 앱이 생긴 것이다. 기존 Application이 삭제되고(finalizer가 있으면 실제 리소스까지), 새 이름으로 다시 배포된다. 그 사이 서비스가 끊길 수 있으니 `preserveResourcesOnDeletion: true`를 걸어 둔다.
+
+### 한 장 요약
+
+```text
+kubectl apply    : 무엇을 어디에 → 한 번 실행
+Application      : 무엇을 어디에 → 계속 유지하는 계약서 1장
+ApplicationSet   : 계약서를 목록만큼 찍고, 목록이 바뀌면 같이 바꾸는 틀
+```
+
+**Q. Application이 Synced인데 Degraded다. 무슨 상황인가?**
+A. Git에 적힌 그대로 배포는 됐지만, 그 결과물이 정상 동작하지 않는 상황이다. 잘못된 이미지 태그, 설정 오류로 인한 CrashLoopBackOff 등이다.
+
+**Q. ApplicationSet이 만든 Application의 syncPolicy를 UI에서 바꿨는데 원래대로 돌아왔다. 왜?**
+A. applicationset-controller가 Application 목록을 template 기준으로 계속 맞추기 때문이다. 바꾸려면 ApplicationSet의 template을 고쳐야 한다.
+
 ## 다음에 공부할 것
 - [ ] `argocd-rbac-cm`의 전역 RBAC과 AppProject role의 관계
 - [ ] Apps in any namespace: Application을 `argocd` 외 네임스페이스에 두는 기능
