@@ -19,6 +19,7 @@ const HALLS = {
   CKA:          { en: "Kubernetes Certification", color: "#7aa2ff", art: ["hex", "nodes", "eq"], desc: "Certified Kubernetes Administrator 도메인별 정리와 kubectl 치트시트. 문제는 CKA LAB에서" },
   ArgoCD:       { en: "GitOps Delivery",         color: "#ff7a45", art: ["nodes", "radar"],  desc: "Git이 곧 진실이 되는 선언적 배포의 세계" },
   Jenkins:      { en: "CI Pipelines",            color: "#ff4d6a", art: ["eq", "hex"],       desc: "코드가 빌드되고 테스트되어 이미지가 되기까지의 파이프라인" },
+  Develop:      { en: "Software Development",    color: "#ff6ad5", art: ["nodes", "eq", "hex"], desc: "FE와 BE, API를 직접 설계하고 만드는 개발자의 작업대 — React, Spring Boot" },
   "AI & Claude":{ en: "AI Engineering",          color: "#b48cff", art: ["radar", "globe", "eq"], desc: "AI를 더 잘 쓰는 법을 연구하는 실험실 — 프롬프트, 스킬, 에이전트" },
 };
 const hallOrder = (c) => { const i = Object.keys(HALLS).indexOf(c); return i < 0 ? 99 : i; };
