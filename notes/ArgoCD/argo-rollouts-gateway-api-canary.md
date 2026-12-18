@@ -77,6 +77,8 @@ control plane이 두 겹이다.
 
 `setHeaderRoute`를 쓰면 plugin이 HTTPRoute에 헤더 매칭 rule을 **추가**하고 롤아웃이 끝나면 제거한다. 헤더 매칭이 있는 rule은 Gateway API 구체성 규칙상 일반 rule보다 우선한다. 사용자 트래픽 0% 상태에서 `x-canary: true`만 v2로 보낼 수 있다.
 
+**주의: 앞에 `setCanaryScale`이 필요하다.** traffic routing을 쓰면 canary Pod 수가 `ceil(replicas × weight%)`라서 weight 0이면 canary Pod도 0개다. `setHeaderRoute`를 첫 step에 두면 헤더 요청이 endpoint 없는 canary Service로 가서 503이 난다. `setCanaryScale: { replicas: 1 }`로 트래픽 없이 Pod를 먼저 띄우고, 사용자 트래픽을 넣을 때 `setCanaryScale: { matchTrafficWeight: true }`로 풀어준다.
+
 > ⚠️ 확인 필요: 헤더 라우팅을 쓰면 plugin이 관리 rule 정보를 ConfigMap에 저장하므로 ConfigMap 권한이 추가로 필요한 것으로 알고 있다. `httpRoutes`, `useHeaderRoutes` 필드명도 plugin 버전 README로 확인한다.
 
 ## AnalysisTemplate: canary만 골라서 보기
@@ -238,6 +240,7 @@ strategy:
             useHeaderRoutes: true
           namespace: team-a
     steps:
+    - setCanaryScale: { replicas: 1 }   # weight 0이라도 canary Pod 1개 (없으면 헤더 요청이 503)
     - setHeaderRoute:
         name: qa-header
         match:
@@ -245,9 +248,12 @@ strategy:
           headerValue: { exact: "true" }
     - pause: {}                    # QA 확인 후 promote
     - setWeight: 10
+    - setCanaryScale: { matchTrafficWeight: true }   # 이후 Pod 수는 weight 비율대로
 ```
 
 ### AnalysisTemplate: canary 성공률
+
+> 개념을 보여주는 최소 구성이다. `successCondition`만 있어서 트래픽이 적으면 `0/0 = NaN` → Failed → abort되고, canary가 전부 500이면 분자 시리즈가 사라지는 함정도 있다. 운영용 쿼리와 조건은 [AnalysisTemplate 심화 노트](#/note/ArgoCD-argo-rollouts-analysis-template)를 따른다.
 
 ```yaml
 apiVersion: argoproj.io/v1alpha1
