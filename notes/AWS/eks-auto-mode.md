@@ -255,7 +255,7 @@ parameters:
 - **NodeClass 서브넷에 모든 AZ 포함:** TSC가 `DoNotSchedule`인데 특정 AZ 서브넷이 빠져 있으면 Karpenter도 노드를 못 띄워서 영구 Pending이 된다.
 - **LB 이관:** 셀프 LB Controller가 만든 ALB/NLB를 Auto Mode가 넘겨받지 않는다. 새 LB가 생성되므로 DNS 전환 계획이 필요하다.
 - **PV 이관:** `ebs.csi.aws.com`으로 만든 PV는 Auto Mode 드라이버가 바로 붙이지 못한다. 스냅샷 기반 등 이관 절차가 필요하다.
-- **트레이드오프:** Add-on 관리 부담이 사라지는 대신 튜닝 자유도가 줄어든다(CNI 설정, CoreDNS 설정, Cilium 같은 데이터플레인 교체 불가). 컨트롤러 로그도 직접 볼 수 없고, 인스턴스당 관리 요금이 붙는다.
+- **트레이드오프:** Add-on 관리 부담이 사라지는 대신 튜닝 자유도가 줄어든다(CNI 설정, CoreDNS 설정, Cilium 같은 데이터플레인 교체 불가). 컨트롤러 로그는 `kubectl logs`로 볼 수 없고(2026-02부터 CloudWatch Vended Logs 전송을 켜면 볼 수 있다), 인스턴스당 관리 요금이 붙는다.
 
 > ⚠️ 확인 필요: 지원 annotation 목록, 관리 요금 단가는 공식 문서·요금 페이지에서 최신 값을 확인한다.
 

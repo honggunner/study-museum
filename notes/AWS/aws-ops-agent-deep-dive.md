@@ -202,13 +202,156 @@ Claude Code ──MCP──▶ AWS Ops Agent (조사·Topology·Memory 보유)
 
 > ⚠️ 확인 필요: Rename 직후(2026-12-02)라 콘솔 메뉴 이름, API/CLI 네임스페이스, Constellations·Directed Mitigation Plan의 세부 설정은 바뀔 수 있다. 공식 What's new와 User Guide를 기준으로 다시 확인한다.
 
+## 추가 학습 (2026-12-22): Jenkins + ArgoCD + EKS Auto Mode에 적용하기
+
+### 전체 구조
+Jenkins와 ArgoCD는 그대로 두고, Ops Agent를 옆에서 읽기만 하는 조사자로 붙인다. CodeDeploy는 필요 없다.
+
+```text
+앱 저장소 → Jenkins → ECR
+              └─ tag 변경 → GitOps 저장소 → ArgoCD → EKS → CloudWatch Alarm
+                                │                    │            │
+                             ② 배포 이력          ① Pod 상태    ③ 조사 시작
+                                └────────── Ops Agent ───────────┘
+                                                │
+                                    원인 + 조치안 → Slack → 사람이 Git revert
+```
+
+| 도구 | 연결 방법 |
+|------|----------|
+| GitHub, GitLab, Azure DevOps | 기본 연동 |
+| **Jenkins** | 공식 기본 연동 목록에서 찾지 못함. GitOps 저장소로 간접 연결하고, 빌드 로그까지 필요하면 MCP 서버(조회 도구만) |
+| **ArgoCD** | GitOps 저장소의 커밋이 배포 이력이 된다. Sync 상태는 `Application` 조회 권한으로 보완 |
+
+- 앱 저장소와 GitOps 저장소를 **둘 다** 연결해야 "어떤 tag"에서 "어떤 코드"까지 이어진다.
+- GitHub App은 Actions와 Workflows **쓰기 권한**도 요청하므로 필요한 저장소만 고른다.
+
+### Jenkins 커밋에 추적 정보 남기기
+
+```groovy
+stage('Update GitOps') {
+  steps {
+    // GitOps 저장소를 checkout한 디렉터리에서 실행
+    // APP_COMMIT: GitOps 저장소를 받기 전에 저장한 앱 저장소의 커밋 SHA
+    sh '''
+      TAG=$(echo "$APP_COMMIT" | cut -c1-7)
+      yq -i ".image.tag = \\"$TAG\\"" apps/my-api/values-prod.yaml
+      git commit -am "deploy(my-api): $TAG" \\
+        -m "source-commit: $APP_COMMIT" \\
+        -m "jenkins-build: $BUILD_NUMBER"
+      git push origin HEAD:main
+    '''
+  }
+}
+```
+
+### ArgoCD와 Auto Mode 리소스 조회 권한
+Access Entry를 만들 때 `--kubernetes-groups ops-agent-readers`를 주고, 그 그룹에 조회 권한을 연결한다.
+
+```yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: ops-agent-crd-read
+rules:
+  - apiGroups: ["argoproj.io"]
+    resources: ["applications"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["karpenter.sh"]
+    resources: ["nodepools", "nodeclaims"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["eks.amazonaws.com"]
+    resources: ["nodeclasses"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: ops-agent-crd-read
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: ops-agent-crd-read
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: Group
+    name: ops-agent-readers
+```
+
+> ⚠️ 확인 필요: `AmazonAIOpsAssistantPolicy`에 이 CRD 권한이 이미 포함되는지, Agent가 실제로 이 CRD를 조회하는지는 확인하지 못했다. non-prod에서 시험한다.
+
+### EKS Auto Mode에서 더 챙길 것
+- Access Entry 방식은 같다. Auto Mode는 이미 EKS API 인증을 쓴다.
+- Karpenter와 LB Controller는 클러스터 안에 Pod가 없다. **CloudWatch Vended Logs** 전송을 켜야 로그가 보인다(2026-02~). Compute autoscaling(Karpenter)부터 켠다.
+- 앱 로그와 Container Insights는 자동 수집이 아니다. **CloudWatch Observability add-on**을 설치한다.
+- 배포가 없었는데 5xx가 잠깐 났다면 **노드 교체**(AMI 갱신, Consolidation)를 의심한다. 조치는 PDB, preStop 추가 PR이다.
+
+### 우리 구조를 알려주는 Skill
+
+```md
+---
+name: gitops-deploy-triage
+description: EKS 서비스의 5xx, 재시작, 지연, Pod Pending 알람을 조사할 때 사용한다.
+---
+1. GitOps 저장소에서 알람 전 1시간의 image tag, values 변경을 찾는다.
+2. 커밋의 source-commit으로 앱 저장소의 변경 내용을 확인한다.
+3. 커밋 시각이 아니라 새 Pod 생성 시각을 5xx 시작 시각과 비교한다.
+4. 배포가 없었다면 노드 교체 시각(NodeClaim 생성, 삭제)과 비교한다.
+5. 조치는 GitOps 저장소의 Git revert 또는 수정 PR로 제안한다.
+6. kubectl edit, scale, rollout undo는 제안하지 않는다.
+```
+
+3번이 중요하다. 커밋과 ArgoCD Sync 사이에 시간 차가 있어 커밋 시각만 보면 원인을 잘못 짚는다.
+
+### Best practice 보강
+- **Agent Space는 on-call 팀 단위, prod와 non-prod 분리**(AWS 권장). VPC, DB, LB 같은 의존 인프라는 포함한다.
+- 조사가 실패하면 **SCP**가 `aidevops:*`나 `bedrock:InvokeModel`을 막는지 본다.
+- 이미 아는 알람은 **skip skill**로 조사를 건너뛴다.
+- 커스텀 MCP는 읽기 도구만 켠다. 로그나 티켓에 섞인 **prompt injection**이 쓰기 작업으로 이어지는 것을 막는다.
+- 조치 실행(**directed actions**)은 기본으로 꺼져 있다. Space 활성화, 계정별 IAM Role 등록, 도구 분류를 모두 해야 켜지고 실행할 때도 승인이 필요하다. 승인은 1회용 또는 최대 4시간 재사용인데 prod는 1회용으로 둔다.
+
+### Terraform으로 구성하기 (개념)
+
+```text
+IAM Role ──┬──▶ Association ◀── Agent Space
+           └──▶ EKS Access Entry ──▶ my-cluster
+```
+
+| 항목 | 내용 |
+|------|------|
+| `aws` provider | IAM Role, EKS Access Entry, EventBridge, Lambda |
+| `awscc` provider | Agent Space, Association (AWS 공식 샘플 방식) |
+| 콘솔에서 할 일 | GitHub·Slack 최초 승인, Webhook 시크릿 발급 |
+| ArgoCD가 관리 | `ops-agent-readers`용 ClusterRole, ClusterRoleBinding |
+
+- **순환 참조**: Trust Policy는 Space ID를, Association은 Role을 참조한다. 처음엔 `agentspace/*`로 열고 나중에 좁힌다.
+- **IAM 전파 지연**: 공식 샘플은 Role 생성과 Space 생성 사이에 30초 대기를 둔다.
+- 시크릿 값은 Terraform에 넣지 않는다(state에 남는다). Secrets Manager 이름만 참조한다.
+- prod Space에는 `prevent_destroy`를 건다.
+
+> ⚠️ 확인 필요: `aws` provider도 Agent Space를 지원한다는 자료가 있다. 작성할 때 최신 provider 문서에서 리소스 이름과 인자를 확인한다. 이 섹션의 내용은 실제로 적용해 검증하지 않았다.
+
+### 첫 검증 방법
+non-prod 서비스의 memory limit을 일부러 낮춰 배포한다. Agent가 `OOMKilled`에서 GitOps 커밋까지 찾아내면 연결이 제대로 된 것이다.
+
 ## 대화에서 나온 질문
 
 **Q. 기초부터 딥다이브해서 "마스터"하려면 어떤 순서로 봐야 해?**
 A. ① 개념(Agent Space·Topology·Investigation·Prevention)과 IAM 3역할을 먼저 잡고([기초 노트](#/note/AWS-aws-ops-agent-basics)) → ② 알람→웹훅 연결로 첫 조사를 띄워 보고 → ③ Skills·MCP·Private connection으로 우리 지식과 도구를 붙이고 → ④ Organizations·Constellations로 멀티 계정·팀 구조를 설계하고 → ⑤ 마지막에 Directed Mitigation Plan으로 승인형 조치를 좁게 연다. 위 "마스터 로드맵" 표가 도입 순서다.
+
+**Q. Jenkins를 써도 Ops Agent를 쓸 수 있어? CodeDeploy 없이도?**
+A. 둘 다 된다. Ops Agent는 배포 도구가 아니라 조사 서비스다. 다만 배포와 장애의 관계를 찾으려면 변경 이력이 필요하므로, 앱 저장소와 GitOps 저장소를 연결한다.
+
+**Q. Jenkins + ArgoCD 구조에는 어떻게 적용해?**
+A. EKS 읽기 권한 → 저장소 2개 연결 → Jenkins 커밋에 추적 정보 남기기 → 알람 하나 연결 → Skill 작성 순서다. 복구는 항상 Git revert로 한다. `kubectl`로 바꾸면 Self-heal이 켜진 경우 원복되고, 꺼져 있으면 `OutOfSync`로 남는다.
+
+**Q. EKS Auto Mode에서는?**
+A. 방식은 같고 설치도 필요 없다. 클러스터 안에서 안 보이는 Karpenter 로그를 Vended Logs로 켜 주는 것이 핵심 차이다.
 
 ## 다음에 공부할 것
 - [ ] ArgoCD Rollback을 "Git revert PR" 방식의 조치 액션으로 만드는 MCP 서버 설계
 - [ ] Claude Code에서 MCP로 Ops Agent 호출해 보기
 - [ ] 우리 팀 EKS 런북 3개를 SKILL.md로 옮기기
 - [ ] Composite Alarm으로 조사 트리거 중복 줄이기
+- [ ] Terraform `awscc` provider로 Agent Space와 Association 실제로 만들어 보기
+- [ ] [CloudWatch Omni](#/note/AWS-cloudwatch-omni-basics)와 Ops Agent 역할 나누기
