@@ -94,10 +94,10 @@ Ops Agent는 **알람이 들어오는 순간 이 조사 구간을 병렬로 먼�
 | **Secondary(source) account role** | 연결한 다른 계정들 | 해당 계정 리소스 읽기. Trust Policy로 Primary 쪽 에이전트만 허용 |
 | **Web App(Operator) role** | Primary 계정 | **사람**이 Web App에서 볼 수 있는 범위(조사·권고·채팅). AgentSpaceId 조건으로 좁힘 |
 
-- 에이전트 역할의 기본 권한은 AWS 관리형 **읽기 전용** 정책을 붙인다(문서에 `AIOpsAssistantPolicy` 계열 이름이 나온다).
+- 에이전트 역할에는 AWS 관리형 조사용 정책 `AIDevOpsAgentAccessPolicy`를 붙인다.
 - **에이전트 권한(무엇을 조사하나)과 운영자 권한(누가 결과를 보나)을 분리**하는 것이 핵심 설계 포인트.
 
-> ⚠️ 확인 필요: 관리형 정책 이름이 자료마다 다르다(`AIOpsAssistantPolicy` vs 서드파티 예제의 `AIDevOpsAgentAccessPolicy`). 실제 적용 전에 IAM 콘솔의 AWS 관리형 정책 목록에서 확인한다.
+> IAM 정책과 EKS Access Policy는 이름이 비슷한 별개의 정책이다. 자세한 구분은 아래 "추가 학습"을 본다.
 
 ## 실습 / 예시
 
@@ -220,12 +220,98 @@ def handler(event, context):
 - **결과를 맹신하지 않는다.** AWS도 "중요 프로덕션에 의존하기 전에 실제 사고 샘플로 정확도를 평가하라"고 권한다. 도입 초기엔 과거 사고를 재현해 답을 비교한다.
 - **EKS는 Access Entry를 잊기 쉽다.** IAM만 주면 kubectl 레벨 정보(Pod 이벤트, 재시작, OOMKilled)를 못 본다.
 
+## 추가 학습 (2026-12-22): Agent는 어디에 있고, 누가 어떻게 들어오나
+
+### Agent는 AWS가 운영하는 영역에 있다
+- EKS에 설치하는 것이 없다. Pod, DaemonSet, Helm chart 모두 필요 없다.
+- 내 계정에 있는 것은 Agent가 아니라 **Agent Space(설정과 조사 기록)** 와 **Role(출입증)** 이다.
+- 알람이나 질문이 들어오면 AWS가 실행하고, 끝나면 멈춘다.
+
+```text
+┌─ AWS가 운영하는 영역 (안 보임) ─┐
+│  Ops Agent 실행 환경, AI 모델   │
+└───────────────┬────────────────┘
+                │ OpsAgentRole을 Assume해서 API 호출
+┌─ 내 AWS 계정 ─▼────────────────┐
+│  Agent Space  (설정, 조사 기록)  │
+│  OpsAgentRole (출입증)          │
+│  EKS, CloudWatch (조사 대상)    │
+└────────────────────────────────┘
+```
+
+### 권한 검사는 세 번 일어난다
+
+| 검사 | 질문 | 설정하는 곳 |
+|------|------|------------|
+| **Trust Policy** | 누가 이 Role을 쓸 수 있나 | IAM Role (`aidevops.amazonaws.com`) |
+| **IAM Policy** | AWS에서 무엇을 볼 수 있나 | `AIDevOpsAgentAccessPolicy` |
+| **Access Entry** | Kubernetes 안에서 무엇을 볼 수 있나 | `AmazonAIOpsAssistantPolicy` |
+
+이름이 비슷하지만 앞의 것은 **IAM 정책**, 뒤의 것은 **EKS Access Policy**다. 둘 다 필요하다.
+
+### Role을 직접 만들 때
+콘솔에서 Agent Space를 만들면 Role을 자동 생성할 수 있다. 직접 만든다면:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [{
+    "Effect": "Allow",
+    "Principal": { "Service": "aidevops.amazonaws.com" },
+    "Action": "sts:AssumeRole",
+    "Condition": {
+      "StringEquals": { "aws:SourceAccount": "123456789012" },
+      "ArnLike": {
+        "aws:SourceArn": "arn:aws:aidevops:ap-northeast-2:123456789012:agentspace/*"
+      }
+    }
+  }]
+}
+```
+
+```bash
+aws iam create-role --role-name OpsAgentRole \
+  --assume-role-policy-document file://trust.json
+aws iam attach-role-policy --role-name OpsAgentRole \
+  --policy-arn arn:aws:iam::aws:policy/AIDevOpsAgentAccessPolicy
+```
+
+그다음 Agent Space의 Primary account role로 지정하고, 같은 Role을 EKS Access Entry에 등록한다. Space를 만든 뒤에는 `agentspace/*`를 실제 Space ID로 좁힌다.
+
+- 클러스터 인증 모드가 `CONFIG_MAP`이면 `API_AND_CONFIG_MAP`으로 바꿔야 Access Entry를 쓸 수 있다. **되돌릴 수 없는 변경**이다.
+- 들어온 흔적은 CloudTrail의 `AssumeRole`과 EKS audit log에서 확인한다.
+
+### 수집기와 헷갈리지 않기
+
+| | 역할 | EKS에 설치 |
+|---|---|---|
+| **Ops Agent** | 데이터를 읽고 원인 조사 | 불필요 |
+| **CloudWatch Agent, Fluent Bit** | 메트릭과 로그 수집 | 필요 |
+
+Ops Agent는 수집기가 아니므로 이미 쌓인 로그와 메트릭이 있어야 제대로 조사한다.
+
+### 서울 리전에서 확인할 것
+- 보안 문서상 서울은 AI 추론 요청이 **글로벌로 라우팅되는 리전**이다. 데이터 국외 처리 규정이 있으면 먼저 검토한다.
+- Sandbox 같은 일부 Preview 기능은 서울이 지원 목록에 없다.
+- 지원 리전에 만든 Agent Space는 다른 리전의 리소스도 조사할 수 있다.
+
+> ⚠️ 확인 필요: AWS 문서를 직접 열지 못하고 검색 결과로 확인한 내용이다. 적용 전에 원문을 본다.
+
 ## 대화에서 나온 질문
 
 **Q. AWS Ops Agent가 뭐야? DevOps Agent랑 다른 거야?**
 A. 같은 서비스다. 2025-12 Preview, 2026-03 GA된 **AWS DevOps Agent**가 2026-12-02에 **AWS Ops Agent**로 이름을 바꿨다. 장애 조사(Incident Response)라는 핵심은 그대로이고, 네트워킹·AI 워크로드·FinOps·Well-Architected까지 범위를 넓히면서 "DevOps"를 뺐다. 설치형 수집 에이전트(GCP Ops Agent, CloudWatch Agent)와는 다른 관리형 AI 서비스다.
 
+**Q. Agent를 EKS 안에 설치해야 하는 거야?**
+A. 아니다. 밖에서 EKS API를 호출한다. 조회 권한을 받은 동료가 `kubectl`을 쓰는 것과 비슷하다.
+
+**Q. Access Entry로 들어갈 Role을 만들어야 하는 거 아냐? 누가 어떻게 들어가서 작업해?**
+A. 맞다. Role이 먼저 있어야 하고 Access Entry는 그 Role을 클러스터에 등록하는 단계다. 나는 처음 한 번 Role과 Access Entry를 만들고, **Ops Agent 서비스가 그 Role을 Assume**해서 조회한다. on-call은 Web App이나 Slack에서 결과만 본다. IRSA/Pod Identity는 Pod가 AWS로 나가는 방향이고, 이건 밖에서 클러스터로 들어오는 방향이다.
+
+**Q. 그 Ops Agent는 어디에 있는데?**
+A. AWS가 운영하는 영역에 있어서 EC2 목록이나 `kubectl get pods`에 보이지 않는다. 내가 만드는 것은 Agent 프로그램이 아니라 Agent Space다.
+
 ## 다음에 공부할 것
 - [ ] 딥다이브: Skills, MCP 서버, Custom Agent, Memory → [딥다이브 노트](#/note/AWS-aws-ops-agent-deep-dive)
 - [ ] Directed Mitigation Plan으로 "승인 후 자동 조치" 범위 설계
-- [ ] ArgoCD 배포 이벤트를 Ops Agent가 "최근 변경"으로 인식하게 연결하는 방법
+- [x] ArgoCD 배포 이벤트를 Ops Agent가 "최근 변경"으로 인식하게 연결하는 방법 → [딥다이브 노트의 추가 학습](#/note/AWS-aws-ops-agent-deep-dive)
